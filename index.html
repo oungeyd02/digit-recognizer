@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Draw a digit</title>
+<style>
+:root{--paper:#eef4fb;--ink:#14285a;--line:#c5d8ee;--pen:#c2274b;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;padding:2rem 1rem;background:var(--paper) repeating-linear-gradient(transparent 0 27px,var(--line) 27px 28px);color:var(--ink);font:1.05rem/28px Georgia,serif}
+main{max-width:46rem;margin:auto;display:grid;gap:28px;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr))}
+header{grid-column:1/-1}
+h1{font-size:2.4rem;line-height:56px;margin:0}
+p{margin:0}
+canvas{width:100%;aspect-ratio:1;background:var(--card);border:2px solid var(--ink);touch-action:none;cursor:crosshair;display:block}
+button{margin-top:14px;font:inherit;padding:.4rem 1.2rem;background:var(--ink);color:#fff;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--pen)}
+#guess{font-size:8rem;line-height:140px;color:var(--pen)}
+.row{display:grid;grid-template-columns:1rem 1fr 3rem;gap:.6rem;align-items:center}
+.bar{height:14px;background:var(--pen);width:0}
+.row span:last-child{text-align:right}
+</style>
+<main>
+<header><h1>Draw a digit</h1><p>A neural network written from scratch guesses what you wrote. It runs entirely in your browser.</p></header>
+<section><canvas id="pad" width="280" height="280" aria-label="Drawing area"></canvas><button id="clear">Clear drawing</button></section>
+<section aria-live="polite"><div id="guess">?</div><div id="bars"></div></section>
+</main>
+<script src="weights.js"></script>
+<script src="predict.js"></script>
+<script>
+const pad=document.getElementById('pad'),ctx=pad.getContext('2d'),guess=document.getElementById('guess');
+const bars=[...Array(10)].map((_,d)=>{const r=document.createElement('div');r.className='row';r.innerHTML=`<span>${d}</span><div><div class="bar"></div></div><span></span>`;document.getElementById('bars').append(r);return r});
+let last=null;
+function show(p){guess.textContent=p?p.indexOf(Math.max(...p)):'?';bars.forEach((r,d)=>{const v=p?p[d]*100:0;r.querySelector('.bar').style.width=v+'%';r.lastChild.textContent=p?Math.round(v)+'%':''})}
+function point(e){const b=pad.getBoundingClientRect();return[(e.clientX-b.left)*280/b.width,(e.clientY-b.top)*280/b.height]}
+function stroke(a,b){ctx.lineWidth=22;ctx.lineCap='round';ctx.strokeStyle='#14285a';ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()}
+pad.onpointerdown=e=>{pad.setPointerCapture(e.pointerId);last=point(e);stroke(last,last)};
+pad.onpointermove=e=>{if(last){const p=point(e);stroke(last,p);last=p}};
+pad.onpointerup=pad.onpointercancel=()=>{last=null;const a=ctx.getImageData(0,0,280,280).data;const g=new Float32Array(78400);for(let i=0;i<78400;i++)g[i]=a[i*4+3]/255;const x=prepare(g,280);show(x&&predict(x,WEIGHTS))};
+document.getElementById('clear').onclick=()=>{ctx.clearRect(0,0,280,280);show(null)};
+show(null);
+</script>
+</html>
